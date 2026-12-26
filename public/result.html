@@ -1058,6 +1058,43 @@ __OG_IMAGE_META__
           });
         });
       }
+
+      (function bindQuickTraceImeGuard() {
+        const quickForm = document.querySelector('form[action="/"][method="GET"]');
+        const quickInput = quickForm?.querySelector('input[name="url"]');
+        if (!quickForm || !quickInput) return;
+        let composing = false;
+        let lastEndedAt = -Infinity;
+        let blockSubmitUntil = -Infinity;
+        const isIme = (e) => {
+          if (composing) return true;
+          if (e && (e.isComposing || e.keyCode === 229 || e.which === 229 || e.key === 'Process')) return true;
+          const elapsed = Date.now() - lastEndedAt;
+          return elapsed >= 0 && elapsed < 120;
+        };
+        quickInput.addEventListener('compositionstart', () => {
+          composing = true;
+          blockSubmitUntil = -Infinity;
+        });
+        quickInput.addEventListener('compositionend', () => {
+          composing = false;
+          lastEndedAt = Date.now();
+        });
+        quickInput.addEventListener('blur', () => { composing = false; });
+        quickInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && isIme(e)) {
+            e.preventDefault();
+            blockSubmitUntil = Date.now() + 120;
+          }
+        });
+        quickForm.addEventListener('submit', (e) => {
+          const now = Date.now();
+          if (composing || now < blockSubmitUntil || (now - lastEndedAt >= 0 && now - lastEndedAt < 120)) {
+            e.preventDefault();
+          }
+          blockSubmitUntil = -Infinity;
+        });
+      })();
     </script>
   </body>
 </html>

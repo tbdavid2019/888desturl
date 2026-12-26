@@ -1763,8 +1763,43 @@
         copyChainButton.addEventListener('click', copyRedirectChain);
       }
 
+      const traceImeState = { composing: false, lastEndedAt: -Infinity, blockSubmitUntil: -Infinity };
+      const isTraceImeComposing = (event) => {
+        if (traceImeState.composing) return true;
+        if (event && (event.isComposing || event.keyCode === 229 || event.which === 229 || event.key === 'Process')) return true;
+        const elapsed = Date.now() - traceImeState.lastEndedAt;
+        return elapsed >= 0 && elapsed < 120;
+      };
+      urlInput.addEventListener('compositionstart', () => {
+        traceImeState.composing = true;
+        traceImeState.blockSubmitUntil = -Infinity;
+      });
+      urlInput.addEventListener('compositionend', () => {
+        traceImeState.composing = false;
+        traceImeState.lastEndedAt = Date.now();
+      });
+      urlInput.addEventListener('blur', () => {
+        traceImeState.composing = false;
+      });
+      urlInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && isTraceImeComposing(event)) {
+          event.preventDefault();
+          traceImeState.blockSubmitUntil = Date.now() + 120;
+        }
+      });
+
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        const now = Date.now();
+        if (
+          traceImeState.composing ||
+          now < traceImeState.blockSubmitUntil ||
+          (now - traceImeState.lastEndedAt >= 0 && now - traceImeState.lastEndedAt < 120)
+        ) {
+          traceImeState.blockSubmitUntil = -Infinity;
+          return;
+        }
+        traceImeState.blockSubmitUntil = -Infinity;
         hideTechPopover(true);
         hideFeedback();
         results.classList.add('hidden');
